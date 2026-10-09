@@ -1,7 +1,7 @@
 import express from 'express';
 import Booking from '../models/Booking.js';
 import { auth, adminOnly } from '../middleware/auth.js';
-import { sendConfirmationEmail, buildWhatsAppMessage, sendCompletionEmail, buildCompletionWhatsAppMessage } from '../services/notificationService.js';
+import { sendBookingReceivedEmail, sendConfirmationEmail, buildWhatsAppMessage, sendCompletionEmail, buildCompletionWhatsAppMessage } from '../services/notificationService.js';
 import ActivityLog from '../models/ActivityLog.js';
 
 const router = express.Router();
@@ -39,6 +39,14 @@ router.post('/', async (req, res) => {
   try {
     const booking = await Booking.create(req.body);
     await ActivityLog.create({ user: 'System', action: 'booking_created', details: `New booking by ${booking.customerName}` }).catch(()=>{});
+    
+    // Send booking received email to customer
+    try {
+      await sendBookingReceivedEmail(booking);
+    } catch (err) {
+      console.error('Booking received email send failed:', err.message);
+    }
+
     res.status(201).json(booking);
   } catch (error) {
     console.error('Booking create error:', error.message);
